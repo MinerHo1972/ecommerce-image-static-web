@@ -787,13 +787,25 @@
             <div key={i} className="relative aspect-square rounded overflow-hidden border border-zinc-200 group">
               <img src={r.url} alt={`result-${i}`} className="w-full h-full object-cover" />
               <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-2">
-                <a
-                  href={r.url}
-                  download={`ecommerce-${Date.now()}-${i}.jpg`}
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await fetch(r.url);
+                      const blob = await res.blob();
+                      const blobUrl = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = blobUrl;
+                      a.download = `ecommerce-${Date.now()}-${i}.jpg`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      URL.revokeObjectURL(blobUrl);
+                    } catch { window.open(r.url, "_blank"); }
+                  }}
                   className="text-xs bg-white text-zinc-900 px-3 py-1.5 rounded hover:bg-zinc-100"
                 >
                   💾 下载
-                </a>
+                </button>
                 <button
                   onClick={() => onPick(r.url)}
                   title="加入竞品参考栏，保留主图不变，用于风格融合"
@@ -857,7 +869,30 @@
         if (savedProvider) setVisionProvider(savedProvider);
         const savedEnable = localStorage.getItem("ecommerce_vision_enable");
         if (savedEnable === "true") setEnableVision(true);
+
+        // 恢复上次工作状态
+        try {
+          const saved = localStorage.getItem("ecommerce_work_state");
+          if (saved) {
+            const s = JSON.parse(saved);
+            if (s.productImg?.length) setProductImg(s.productImg);
+            if (s.refImages?.length) setRefImages(s.refImages);
+            if (s.prompt) setPrompt(s.prompt);
+            if (s.model) setModel(s.model);
+            if (s.aspectRatio) setAspectRatio(s.aspectRatio);
+            if (s.count) setCount(s.count);
+            if (s.results?.length) setResults(s.results);
+            if (s.history?.length) setHistory(s.history);
+          }
+        } catch {}
       }, []);
+
+      // 工作状态变化时自动保存到 localStorage
+      useEffect(() => {
+        if (loading) return; // 生成中不保存（避免保存空 results）
+        const state = { productImg, refImages, prompt, model, aspectRatio, count, results, history };
+        try { localStorage.setItem("ecommerce_work_state", JSON.stringify(state)); } catch {}
+      }, [productImg, refImages, prompt, model, aspectRatio, count, results, history, loading]);
 
       // 生成计时器：loading 时每 0.1s 累加，结束清零
       useEffect(() => {
